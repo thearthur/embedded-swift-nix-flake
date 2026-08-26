@@ -13,7 +13,10 @@
   };
 
   outputs = { self, nixpkgs, flake-utils, nixpkgs-esp-dev }:
-    flake-utils.lib.eachDefaultSystem (system:
+    # x86_64-linux only, on purpose: the Swift toolchain is the prebuilt
+    # x86_64 ubuntu22.04 tarball patched with autoPatchelfHook (Linux-only).
+    # Advertising other systems would hand out devShells that cannot build.
+    flake-utils.lib.eachSystem [ "x86_64-linux" ] (system:
       let
         pkgs = nixpkgs.legacyPackages.${system};
         espShells = nixpkgs-esp-dev.devShells.${system} or { };

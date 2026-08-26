@@ -25,6 +25,10 @@ neutralizing the build timestamp."
 - Backup: ESP32-C3 (RISC-V, rv32imc). Same RISC-V ESP-IDF path, fewer canned
   examples. Fall back only if C6 dies: idf.py set-target esp32c3.
 - Host: thesius (NixOS).
+- Build platform: x86_64-linux ONLY. The flake exposes outputs for no other
+  system by design — the Swift toolchain is the prebuilt x86_64 ubuntu22.04
+  tarball (autoPatchelfHook, Linux-only), so aarch64/darwin cannot build.
+  Works on any x86_64 Linux with Nix + flakes (not just NixOS).
 
 * What "reproducible" means here (know which claim you're making)
 1. *Repeatable environment* — the devshell pins Swift snapshot + ESP-IDF +
