@@ -79,9 +79,11 @@ neutralizing the build timestamp."
   /dev/ttyACM0 (USB-Serial-JTAG). Flashed via idf.py flash (all regions hash-
   verified). Serial confirms Swift runs: "Calling app_main()" -> "Hello from
   Swift on ESP32-C6!". Boot reports App version 7d98caf = clean committed tip
-  (running image == reproducible source). Blink loop active on GPIO8.
-  Note: visible LED depends on board wiring — plain LED on C6-Bug; on DevKitC-1
-  GPIO8 is the WS2812 RGB (gpio_set_level won't light it; repoint Led(gpioPin:)).
+  (running image == reproducible source).
+- [X] Board identified: Seeed XIAO ESP32-C6, user LED on GPIO15 (active-low).
+  Repointed Led(gpioPin: 15) from the example's GPIO8; onboard LED blinks 500 ms.
+  (GPIO8 was a free pin on this board -> no visible LED; hence first flash blinked
+  nothing.)
 ** Phase 4 — bit-reproducibility (stretch)  DONE 2026-08-26
 - [X] Build twice, diff .bin. Two clean builds in the pinned devshell were
   already byte-identical (836b1023...): devshell sets SOURCE_DATE_EPOCH=315532800
