@@ -5,6 +5,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Arthur Ulfeldt.
 
+* Required hardware
+[[https://www.seeedstudio.com/Seeed-Studio-XIAO-ESP32C6-Pre-Soldered-p-6328.html][Seeed Studio XIAO ESP32-C6]] ([[https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/][setup wiki]]). Any ESP32-C6 works with a
+one-line pin change — see [[* Hardware notes][Hardware notes]].
+
 * What this is
 A learning exercise — my first hands-on project with [[https://www.swift.org/blog/embedded-swift-examples/][Embedded Swift]], to get
 familiar with the language and toolchain. It's a hermetic, pinned Nix dev
@@ -13,7 +17,7 @@ Swift program that PWM-fades the onboard LED. Swift, ESP-IDF, and the RISC-V
 cross-GCC are version- and hash-pinned; the firmware image builds bit-for-bit
 reproducibly.
 
-The blinking LED is trivial; the point was learning to make Embedded Swift build
+The blinking LED is trivial, though it is a very pleasant fade; the point was learning to make Embedded Swift build
 reproducibly on NixOS, which is fiddly (pre-release toolchain, FHS binaries, two
 cross toolchains that must agree, ESP-IDF's impure installer). This documents one
 way through — it's a small demo, not a production setup.

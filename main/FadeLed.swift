@@ -29,7 +29,7 @@ struct FadeLed {
      timer.freq_hz         = 5000
      timer.clk_cfg         = LEDC_AUTO_CLK
      guard ledc_timer_config(&timer) == ESP_OK else {
-       fatalError("faild to start timer")
+       fatalError("failed to start timer")
    }
    
 
@@ -41,7 +41,7 @@ struct FadeLed {
    ch.timer_sel = LEDC_TIMER_0
    ch.duty      = 0
    guard ledc_channel_config(&ch) == ESP_OK
-         else { fatalError("failed to attach timer to chennel") }
+         else { fatalError("failed to attach timer to channel") }
    }
    func setBrightness(_ b: UInt32) {
      ledc_set_duty(LEDC_LOW_SPEED_MODE, channel, maxDuty - b)
