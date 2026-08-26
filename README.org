@@ -163,7 +163,6 @@ hardware side channels (glitching, power/EM).
 | main/CMakeLists.txt    | registers the Swift component                  |
 | sdkconfig.defaults     | reproducible-build config                      |
 | dependencies.lock      | pins the =idf_swift= component                 |
-| wokwi.toml/diagram.json| Wokwi simulator project                        |
 
 * Status & roadmap
 End to end: reproducible toolchain -> memory-safe Swift firmware -> running on a
@@ -178,7 +177,7 @@ above; optional richer peripherals (=idf_swift= has UART, LED strip, Matter).
   (Apache-2.0 w/ Runtime Library Exception, © 2024 Apple Inc. and the Swift
   project authors; https://swift.org/LICENSE.txt) :: =main/Main.swift=,
   =main/FadeLed.swift=, =main/BridgingHeader.h=, =main/CMakeLists.txt=,
-  =CMakeLists.txt=, =main/idf_component.yml=, =wokwi.toml=, =diagram.json=.
+  =CMakeLists.txt=, =main/idf_component.yml=.
   Original headers retained; modifications noted per file.
 - Referenced, not redistributed :: =idf_swift=, ESP-IDF (via nixpkgs-esp-dev),
   swift.org toolchain — all Apache-2.0 (toolchain w/ RLE).

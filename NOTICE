@@ -21,8 +21,6 @@ Files derived from that example (modified by Arthur Ulfeldt):
     main/CMakeLists.txt
     CMakeLists.txt
     main/idf_component.yml
-    wokwi.toml
-    diagram.json
 
 --------------------------------------------------------------------------------
 Build-time dependencies (referenced/pinned, NOT redistributed in this repo)
