@@ -14,8 +14,8 @@
 // Derived from the Swift project's swift-embedded-examples (esp32-led-blink-sdk).
 //
 
-// Blinks the onboard user LED. Board: Seeed XIAO ESP32-C6 -> user LED on GPIO15
-// (active-low: level 0 = lit). Toggling still blinks regardless of polarity.
+// Fades the onboard user LED with PWM (LEDC peripheral). Board: Seeed XIAO
+// ESP32-C6 -> user LED on GPIO15, active-low (FadeLed inverts brightness).
 @_cdecl("app_main")
 func main() {
   print("Hello from Swift on ESP32-C6!")

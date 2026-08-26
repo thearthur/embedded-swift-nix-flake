@@ -49,5 +49,5 @@ idf_component_register(
 idf_component_register_swift(
     ${COMPONENT_LIB}
     BRIDGING_HEADER ${CMAKE_CURRENT_LIST_DIR}/BridgingHeader.h
-    SRCS Main.swift Led.swift
+    SRCS Main.swift FadeLed.swift
 )

@@ -1,140 +1,180 @@
-#+TITLE: Embedded Swift Blinky — Reproducible Dev Environment on ESP32-C6
+#+TITLE: Reproducible Embedded Swift on the ESP32-C6
 #+AUTHOR: Arthur Ulfeldt
 #+STARTUP: overview
 #+LICENSE: Apache-2.0
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Arthur Ulfeldt.
 
-* Why this exists
-Interview demo for Apple SEAR (Data Protection). The Secure Enclave Processor
-runs Embedded Swift; memory-safe firmware in the TCB is the whole point. Goal:
-show up having *built* with the team's first-choice language, not just read
-about it — and, more to the point, having made the toolchain **reproducible in
-Nix**, which is the genuinely hard part and squarely my wheelhouse
-(bit-level-verifiable IoT firmware).
+* What this is
+A learning exercise — my first hands-on project with [[https://www.swift.org/blog/embedded-swift-examples/][Embedded Swift]], to get
+familiar with the language and toolchain. It's a hermetic, pinned Nix dev
+environment for Embedded Swift on the ESP32-C6 (RISC-V), plus a small memory-safe
+Swift program that PWM-fades the onboard LED. Swift, ESP-IDF, and the RISC-V
+cross-GCC are version- and hash-pinned; the firmware image builds bit-for-bit
+reproducibly.
 
-The pitch, one line: "I made the Embedded Swift environment hermetic in Nix —
-pinned the Swift snapshot, ESP-IDF, and RISC-V cross-GCC as fixed-output
-derivations — and verified the firmware image reproduces bit-for-bit after
-neutralizing the build timestamp."
+The blinking LED is trivial; the point was learning to make Embedded Swift build
+reproducibly on NixOS, which is fiddly (pre-release toolchain, FHS binaries, two
+cross toolchains that must agree, ESP-IDF's impure installer). This documents one
+way through — it's a small demo, not a production setup.
 
-* Target
-- Board: ESP32-C6 (RISC-V; HP core rv32imac + LP core). On hand. Primary target.
-  Best-supported Embedded Swift ESP32: swift-embedded-examples esp32-led-blink-sdk,
-  led-strip-sdk, uart-echo all target C6; Swift.org + Espressif tutorials use C6.
-- Backup: ESP32-C3 (RISC-V, rv32imc). Same RISC-V ESP-IDF path, fewer canned
-  examples. Fall back only if C6 dies: idf.py set-target esp32c3.
-- Host: thesius (NixOS).
-- Build platform: x86_64-linux ONLY. The flake exposes outputs for no other
-  system by design — the Swift toolchain is the prebuilt x86_64 ubuntu22.04
-  tarball (autoPatchelfHook, Linux-only), so aarch64/darwin cannot build.
-  Works on any x86_64 Linux with Nix + flakes (not just NixOS).
+Why it matters: memory-safe firmware in a trusted computing base (TCB) removes the
+buffer-overflow / use-after-free bug class; reproducibility lets you check the
+binary on the device matches audited source.
 
-* What "reproducible" means here (know which claim you're making)
-1. *Repeatable environment* — the devshell pins Swift snapshot + ESP-IDF +
-   cross-GCC; anyone gets identical tools. Pragmatic, honest, the baseline goal.
-2. *Bit-for-bit firmware* — same .bin hash every build. Harder: ESP-IDF injects
-   build timestamps into the app descriptor; also needs -ffile-prefix-map,
-   stripped build-ids, deterministic archive ordering, no __DATE__/__TIME__.
-   Stretch goal; ties directly to the bit-verifiable-firmware story.
+* What you get
+- One-command dev shell: pinned =swiftc= (Embedded-capable) + =idf.py= + RISC-V GCC.
+- A memory-safe Swift LED fade (ESP32 LEDC PWM) running on real hardware.
+- A firmware image reproducible byte-for-byte, independent of build time and path.
+- Every external input pinned by hash (=flake.lock=, a FOD for the Swift tarball,
+  =dependencies.lock= for the managed component).
+
+* Requirements
+- =x86_64-linux= with Nix + flakes. Any distro, not just NixOS.
+- *No macOS / ARM, by design*: the Swift toolchain is the prebuilt x86_64
+  ubuntu22.04 tarball patched with =autoPatchelfHook= (Linux-only), so the flake
+  exposes outputs only for =x86_64-linux=. Other systems get no dev shell rather
+  than a broken one.
+- First build pulls ~1 GB (Swift) plus the ESP toolchains and builds some
+  derivations locally — be online and patient once.
+
+* Quick start
+#+begin_src sh
+nix develop                      # pinned dev shell
+idf.py set-target esp32c6        # first time only
+idf.py build                     # -> build/main.bin
+idf.py -p /dev/ttyACM0 flash monitor
+#+end_src
+Serial shows =Hello from Swift on ESP32-C6!= at =app_main()=, and the onboard LED
+breathes (~1 s each way).
+
+* How it works
+Two toolchains cooperate:
+- *Swift* (host x86_64) compiles =.swift= with =-enable-experimental-feature
+  Embedded=, emitting RISC-V (rv32imac, soft-float) objects — its LLVM backend is
+  the cross compiler.
+- *ESP-IDF's =riscv32-esp-elf-gcc=* links them with the IDF C libraries.
+- Espressif's [[https://components.espressif.com/components/espressif/idf_swift][=idf_swift=]] component provides
+  =idf_component_register_swift()=, driving =swiftc= with the right target/flags;
+  your Swift just needs =swiftc= on =PATH=, which the dev shell supplies.
+
+Provisioning is layered (=flake.nix=): ESP-IDF + RISC-V GCC come from the
+community [[https://github.com/mirrexagon/nixpkgs-esp-dev][nixpkgs-esp-dev]] flake; the Swift toolchain is pinned here as a
+fixed-output derivation (nixpkgs =swift= is 5.10.1, too old for Embedded), patched
+with =autoPatchelfHook= and composed onto the ESP-IDF shell.
+
+| Component       | Version / pin                                    |
+|-----------------+--------------------------------------------------|
+| Swift toolchain | 6.3.3 RELEASE (swift.org, ubuntu22.04)           |
+| ESP-IDF         | v5.5.2 (via nixpkgs-esp-dev)                      |
+| RISC-V GCC      | riscv32-esp-elf 14.2.0                            |
+| idf_swift       | 1.0.1 (pinned by component_hash)                 |
+| nixpkgs-esp-dev | rev 5287d6e                                       |
 
 * Why it's hard (each = a Nix assumption something violates)
-1. Toolchain is pre-release, not in nixpkgs. Embedded Swift needs a nightly
-   Swift 6 snapshot (tarball from swift.org, dynamically linked to a specific
-   distro's glibc/ICU/libcurl). swift.org rotates old snapshots -> pin a hash,
-   guard against URL bit-rot.
-2. Prebuilt binaries assume FHS; NixOS isn't. Downloaded swiftc wants
-   /lib64/ld-linux..., /usr/lib. Fix: autoPatchelfHook / buildFHSEnv / nix-ld.
-3. Two toolchains must agree. Swift emits RISC-V objects
-   (-enable-experimental-feature Embedded); ESP-IDF's riscv32-esp-elf-gcc links.
-   Must agree on target triple, ABI, float mode.
-4. ESP-IDF is impure by design. install.sh downloads cross toolchains + a pinned
-   Python venv into mutable ~/.espressif at "install" time; idf.py wants
-   IDF_PATH/tools on PATH. Nix sandbox forbids network + mutable home at build
-   time -> convert every fetch (GCC tarball, pip wheels, git deps) to
-   fixed-output derivations with content hashes. This conversion is the labor.
-5. The integration point is the fragile bit. Swift static lib links into an
-   ESP-IDF component; ESP-IDF CMake links with ESP GCC + IDF libs. Reproducible
-   requires pinning (a) Swift snapshot, (b) ESP-IDF version, (c) RISC-V GCC,
-   (d) agreement on triple/ABI, (e) captured sdkconfig/Kconfig. Any drift breaks.
+1. *Not in nixpkgs.* Embedded Swift needs Swift 6.1+ (this repo pins the 6.3.3
+   release — more durable than a nightly, which swift.org rotates away). The
+   tarball links against a specific distro's glibc/ICU/libcurl.
+2. *Prebuilt binaries assume FHS; NixOS isn't.* =swiftc= wants =/lib64/ld-linux…=.
+   Fix: =autoPatchelfHook= (or =buildFHSEnv= / =nix-ld=).
+3. *Two toolchains must agree* on target triple, ABI, and float mode (rv32imac,
+   soft-float): Swift emits the objects, =riscv32-esp-elf-gcc= links them.
+4. *ESP-IDF is impure by design* — its installer downloads toolchains and a Python
+   venv into a mutable =~/.espressif=. nixpkgs-esp-dev turns those into FODs;
+   this repo reuses that.
+5. *The integration point is fragile.* A Swift static lib links into an ESP-IDF
+   component. Reproducibility needs all of: Swift, ESP-IDF, RISC-V GCC,
+   triple/ABI agreement, and a captured sdkconfig — any drift breaks it.
 
-* Plan
-** Phase 0 — baseline
-- [X] Confirm CI/build baseline: nix flake check on an empty devshell. (2026-08-26,
-  green: checks.baseline builds, EXIT=0. nixpkgs pinned 56c02bc, flake-utils 11707dc.)
-** Phase 1 — Swift the language (hosted, few hours)
-- [ ] Value types, optionals, guard/error handling, generics. Clojure
-  background makes this fast (value-oriented, immutable-leaning).
-** Phase 2 — reproducible env (the demo's real payload)
-- [X] flake.nix devshell (2026-08-26). Layer 1: nixpkgs-esp-dev pinned 5287d6e
-  -> ESP-IDF v5.5.2 + riscv32-esp-elf-gcc 14.2.0 (crosstool-NG esp-14.2.0) for
-  esp32c6. Layer 2: Swift 6.3.3 RELEASE pinned as FOD (ubuntu22.04 tarball,
-  sha256-LDrX...UAg=, autoPatchelfHook for NixOS; nixpkgs swift is 5.10.1, no
-  Embedded). Verified in composed devshell: swiftc 6.3.3 + idf.py v5.5.2 both on
-  PATH; embedded compile emits ELF32 RISC-V RVC soft-float (matches rv32imac C6).
-  Notes: chip-specific IDF shell removed in ESP-IDF 6.0 -> migrate to esp-idf-full;
-  benign host "libc not found" warning (cross-compile unaffected).
-- [X] Enter devshell, idf.py set-target esp32c6. (2026-08-26; sdkconfig +
-  dependencies.lock captured. idf_swift pinned 1.0.1 by component_hash.)
-** Phase 3 — blink
-- [X] Embedded Swift GPIO/LED blink (GPIO8), memory-safe, linked via Espressif
-  idf_swift managed component. Scaffold adapted from swift-embedded-examples
-  esp32-led-blink-sdk (Apache-2.0).
-- [X] Build: idf.py build green (2026-08-26). main.bin = 0x1daa0 (121,504 B) full
-  app image (88% of app partition free); esp32c6 image via esptool 4.9.0.
-- [X] Flash + run on hardware (2026-08-26). Chip: ESP32-C6FH4 rev v0.2 on
-  /dev/ttyACM0 (USB-Serial-JTAG). Flashed via idf.py flash (all regions hash-
-  verified). Serial confirms Swift runs: "Calling app_main()" -> "Hello from
-  Swift on ESP32-C6!". Boot reports App version 7d98caf = clean committed tip
-  (running image == reproducible source).
-- [X] Board identified: Seeed XIAO ESP32-C6, user LED on GPIO15 (active-low).
-  Repointed Led(gpioPin: 15) from the example's GPIO8; onboard LED blinks 500 ms.
-  (GPIO8 was a free pin on this board -> no visible LED; hence first flash blinked
-  nothing.)
-** Phase 4 — bit-reproducibility (stretch)  DONE 2026-08-26
-- [X] Build twice, diff .bin. Two clean builds in the pinned devshell were
-  already byte-identical (836b1023...): devshell sets SOURCE_DATE_EPOCH=315532800
-  (1980), zeroing the esp_app_desc_t timestamp; no /nix/store or /home paths leak
-  into the image.
-- [X] Made repro ENV-INDEPENDENT via sdkconfig.defaults CONFIG_APP_REPRODUCIBLE_BUILD=y
-  (zeroes timestamp unconditionally + -ffile-prefix-map). Proof: two clean builds
-  under SOURCE_DATE_EPOCH=100000000 vs 2000000000 -> identical 30a039ba...
-- Remaining input to the hash: git-describe app version in esp_app_desc_t
-  (e.g. 6b40680 vs -dirty). Same commit + clean tree => same .bin. Expected;
-  VCS identity is part of source identity.
+* Reproducibility
+Two distinct claims:
+1. *Repeatable environment* — pinned tools; anyone on x86_64-linux gets the same.
+2. *Bit-for-bit firmware* — identical =main.bin= every build. ESP-IDF normally
+   injects a build timestamp; =-ffile-prefix-map= and no =__DATE__/__TIME__= are
+   also required.
 
-* Talking points earned (for the onsite)
-- Non-allocating mode: no escaping closures, no async, no heap -> deterministic
-  memory, which is what you want in a TCB.
-- Generics via monomorphization (like Rust/C++ templates): watch binary size on
-  a constrained target.
-- Memory safety closes overflow/UAF in the TCB; does NOT close logic bugs or
-  side channels — those still need the hardware defenses (glitch detection,
-  masking) discussed for the SEP.
-- Honest bridge: I write kernel C, so I know the bug class Embedded Swift kills;
-  I come from the problem it solves, not the syntax.
+=sdkconfig.defaults= sets =CONFIG_APP_REPRODUCIBLE_BUILD=y=, which zeroes the
+app-descriptor timestamp and applies =-ffile-prefix-map= — making reproducibility
+a property of the project, not the shell's ambient =SOURCE_DATE_EPOCH=.
 
-* Status
-- 2026-08-18 :: Project scoped. Hardware on hand: ESP32-C3. Next: Phase 2 flake.
-- 2026-08-26 :: Retarget ESP32-C6 (bought, on hand), C3 as backup. Next: verify
-  C6 in swift-embedded-examples, then Phase 2 flake.
-- 2026-08-26 :: Phases 0,2,3,4 DONE. Hermetic flake devshell (Swift 6.3.3 FOD +
-  ESP-IDF v5.5.2 via nixpkgs-esp-dev + riscv-gcc 14.2.0). Embedded Swift blink
-  builds -> main.bin (esp32c6 image). Bit-for-bit reproducible, env-independent
-  (CONFIG_APP_REPRODUCIBLE_BUILD). Flashed to real ESP32-C6FH4; Swift app runs
-  ("Hello from Swift on ESP32-C6!"), blink loop active. ALL TRACKED PHASES DONE.
-  Phase 1 (learn hosted Swift) optional/untracked. Demo payload complete end to
-  end: hermetic reproducible toolchain -> memory-safe Swift firmware -> on-target.
+Verify:
+#+begin_src sh
+idf.py fullclean && SOURCE_DATE_EPOCH=1          idf.py build && sha256sum build/main.bin
+idf.py fullclean && SOURCE_DATE_EPOCH=2000000000 idf.py build && sha256sum build/main.bin
+# identical hashes despite different epochs
+#+end_src
+The only remaining input is the =git describe= app version in the descriptor
+(=…-dirty= vs a clean tag) — intended; VCS identity is source identity. Set
+=CONFIG_APP_PROJECT_VER_FROM_CONFIG= to drop even that.
+
+* Security scope & threat model
+*Content-addressed pinning (FODs, lockfiles) gives integrity and reproducibility,
+not provenance or supply-chain safety.*
+
+Protects: tampering after pinning (changed bytes -> build fails) and
+reproducibility (same inputs -> same image).
+
+Does *not* protect against:
+- *Trust-on-first-use.* The hash is whatever you first fetched. If upstream was
+  already compromised, the FOD faithfully pins the malicious bytes — reproducible,
+  not safe.
+- *No authenticity.* A sha256 says nothing about who produced the bytes; upstream
+  signatures / SLSA provenance aren't verified here.
+- *Prebuilt-binary opacity.* Swift, RISC-V GCC, and =idf_swift= are consumed as
+  binaries — "bit-for-bit" covers your firmware given fixed inputs, not a
+  from-source toolchain.
+- *Build-time fetch outside the pinned graph.* =idf.py build= resolves =idf_swift=
+  via the component manager at build time (network), in the shell not the sandbox;
+  =dependencies.lock= pins its hash but the first resolution is TOFU.
+- *Transitive trust.* ESP-IDF / GCC come from nixpkgs-esp-dev; you inherit its
+  hashes and fetches.
+
+Planned hardening (priority order):
+1. Verify upstream authenticity before pinning (swift.org signatures; SLSA where
+   available).
+2. Vendor =idf_swift= into the pinned graph as a FOD and move the firmware build
+   into the Nix sandbox (inputs = only pinned FODs, no build-time network).
+3. Reproducible-*from-source* toolchains (or independent rebuild-and-compare).
+4. Signature-checking substituters / ca-derivations for the Nix layer.
+
+Memory safety only removes the memory-corruption class — not logic bugs or
+hardware side channels (glitching, power/EM).
+
+* Hardware notes
+- Reference board: Seeed XIAO ESP32-C6 — user LED on *GPIO15*, active-low;
+  =FadeLed(gpioPin: 15)= in =main/Main.swift=.
+- Other boards: change the pin. Where GPIO8 is a WS2812 (e.g. DevKitC-1), PWM
+  won't drive it — pick a plain GPIO.
+- Serial: native USB-Serial-JTAG enumerates as =/dev/ttyACM0=; user needs
+  =dialout=.
+
+* Repository layout
+| Path                   | What                                          |
+|------------------------+-----------------------------------------------|
+| flake.nix / flake.lock | pinned dev shell (Swift FOD + ESP-IDF + GCC)  |
+| CMakeLists.txt         | top-level ESP-IDF project                     |
+| main/Main.swift        | app entry (=app_main=), the fade loop         |
+| main/FadeLed.swift     | =FadeLed= overlay over the ESP-IDF LEDC API   |
+| main/BridgingHeader.h  | C headers exposed to Swift                     |
+| main/CMakeLists.txt    | registers the Swift component                  |
+| sdkconfig.defaults     | reproducible-build config                      |
+| dependencies.lock      | pins the =idf_swift= component                 |
+| wokwi.toml/diagram.json| Wokwi simulator project                        |
+
+* Status & roadmap
+End to end: reproducible toolchain -> memory-safe Swift firmware -> running on a
+real ESP32-C6, byte-for-byte reproducible. Next: the supply-chain hardening
+above; optional richer peripherals (=idf_swift= has UART, LED strip, Matter).
 
 * License & provenance
-- License :: Apache-2.0. Full text in =LICENSE=; attributions in =NOTICE=.
-- Own work (Apache-2.0, Copyright 2026 Arthur Ulfeldt) :: flake.nix, sdkconfig*,
-  this README, the PWM/blink logic.
-- Derived from the Swift open source project's swift-embedded-examples,
-  esp32-led-blink-sdk (Apache-2.0 with Runtime Library Exception, (c) 2024 Apple
-  Inc. and the Swift project authors; https://swift.org/LICENSE.txt) ::
-  main/Main.swift, main/Led.swift, main/BridgingHeader.h, main/CMakeLists.txt,
-  CMakeLists.txt, main/idf_component.yml, wokwi.toml, diagram.json. Original
-  copyright headers retained; modifications noted per file.
-- Referenced, not redistributed :: Espressif idf_swift (Apache-2.0), ESP-IDF
-  (Apache-2.0, via nixpkgs-esp-dev), swift.org toolchain (Apache-2.0 w/ RLE).
+- License :: Apache-2.0 (=LICENSE=); attributions in =NOTICE=.
+- Own work (Apache-2.0, © 2026 Arthur Ulfeldt) :: =flake.nix=,
+  =sdkconfig.defaults=, this README, the fade logic.
+- Derived from the Swift project's swift-embedded-examples, esp32-led-blink-sdk
+  (Apache-2.0 w/ Runtime Library Exception, © 2024 Apple Inc. and the Swift
+  project authors; https://swift.org/LICENSE.txt) :: =main/Main.swift=,
+  =main/FadeLed.swift=, =main/BridgingHeader.h=, =main/CMakeLists.txt=,
+  =CMakeLists.txt=, =main/idf_component.yml=, =wokwi.toml=, =diagram.json=.
+  Original headers retained; modifications noted per file.
+- Referenced, not redistributed :: =idf_swift=, ESP-IDF (via nixpkgs-esp-dev),
+  swift.org toolchain — all Apache-2.0 (toolchain w/ RLE).
