@@ -67,10 +67,18 @@ neutralizing the build timestamp."
   PATH; embedded compile emits ELF32 RISC-V RVC soft-float (matches rv32imac C6).
   Notes: chip-specific IDF shell removed in ESP-IDF 6.0 -> migrate to esp-idf-full;
   benign host "libc not found" warning (cross-compile unaffected).
-- [ ] Enter devshell, idf.py set-target esp32c6. (needs project skeleton; Phase 3.)
+- [X] Enter devshell, idf.py set-target esp32c6. (2026-08-26; sdkconfig +
+  dependencies.lock captured. idf_swift pinned 1.0.1 by component_hash.)
 ** Phase 3 — blink
-- [ ] Embedded Swift GPIO/LED blink, memory-safe, linked into an IDF component.
-- [ ] Flash to ESP32-C6, observe blink. Note binary size (~10KB Swift object).
+- [X] Embedded Swift GPIO/LED blink (GPIO8), memory-safe, linked via Espressif
+  idf_swift managed component. Scaffold adapted from swift-embedded-examples
+  esp32-led-blink-sdk (Apache-2.0).
+- [X] Build: idf.py build green (2026-08-26). main.bin = 0x1daa0 (121,504 B) full
+  app image (88% of app partition free); esp32c6 image via esptool 4.9.0.
+- [ ] Flash to ESP32-C6, observe blink. HARDWARE STEP (Arthur): in devshell,
+  idf.py -p <PORT> flash monitor. GPIO8 = plain LED on C6-Bug; on DevKitC-1
+  GPIO8 is the WS2812 RGB (gpio_set_level won't drive it — change Led(gpioPin:)
+  to a free pin, or expect no visible blink).
 ** Phase 4 — bit-reproducibility (stretch)
 - [ ] Build twice, diff .bin. Neutralize timestamp (app descriptor), add
   -ffile-prefix-map, strip build-id. Show matching hash.
