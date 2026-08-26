@@ -15,13 +15,18 @@
 func main() {
   print("Hello from Swift on ESP32-C6!")
 
-  var ledValue: Bool = false
-  let blinkDelayMs: UInt32 = 500
-  let led = Led(gpioPin: 15)
+  let led = FadeLed(gpioPin: 15)
+  let steps: UInt32 = 100
+  let tick: UInt32 = 10 / (1000 / UInt32(configTICK_RATE_HZ)) // 10ms
 
   while true {
-    led.setLed(value: ledValue)
-    ledValue.toggle()  // Toggle the boolean value
-    vTaskDelay(blinkDelayMs / (1000 / UInt32(configTICK_RATE_HZ)))
+    for i in 0...steps {
+      led.setBrightness(led.maxDuty * i / steps)
+      vTaskDelay(tick)
+    }
+    for i in 0...steps {
+      led.setBrightness(led.maxDuty * (steps - i) / steps)
+      vTaskDelay(tick)
+    }
   }
 }

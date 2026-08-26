@@ -9,22 +9,37 @@
 //
 //===----------------------------------------------------------------------===//
 
-// A simple "overlay" to provide nicer APIs in Swift
-struct Led {
-  var ledPin: gpio_num_t
-  init(gpioPin: Int) {
-    ledPin = gpio_num_t(Int32(gpioPin))
+struct FadeLed {
+   let channel: ledc_channel_t
+   let maxDuty: UInt32 = (1<<13) - 1
+   
+   init(gpioPin: Int32, channel: ledc_channel_t = LEDC_CHANNEL_0) {
+     self.channel = channel
 
-    guard gpio_reset_pin(ledPin) == ESP_OK else {
-      fatalError("cannot reset led")
-    }
+     // setup timer
+     var timer             = ledc_timer_config_t()
+     timer.speed_mode      = LEDC_LOW_SPEED_MODE
+     timer.duty_resolution = LEDC_TIMER_13_BIT
+     timer.timer_num       = LEDC_TIMER_0
+     timer.freq_hz         = 5000
+     timer.clk_cfg         = LEDC_AUTO_CLK
+     guard ledc_timer_config(&timer) == ESP_OK else {
+       fatalError("faild to start timer")
+   }
+   
 
-    guard gpio_set_direction(ledPin, GPIO_MODE_OUTPUT) == ESP_OK else {
-      fatalError("cannot reset led")
-    }
-  }
-  func setLed(value: Bool) {
-    let level: UInt32 = value ? 1 : 0
-    gpio_set_level(ledPin, level)
-  }
+   // attaching timer to the led gpio
+   var ch = ledc_channel_config_t()
+   ch.gpio_num = gpioPin
+   ch.speed_mode = LEDC_LOW_SPEED_MODE
+   ch.channel = channel
+   ch.timer_sel = LEDC_TIMER_0
+   ch.duty      = 0
+   guard ledc_channel_config(&ch) == ESP_OK
+         else { fatalError("failed to attach timer to chennel") }
+   }
+   func setBrightness(_ b: UInt32) {
+     ledc_set_duty(LEDC_LOW_SPEED_MODE, channel, maxDuty - b)
+     ledc_update_duty(LEDC_LOW_SPEED_MODE, channel)
+   } 
 }
