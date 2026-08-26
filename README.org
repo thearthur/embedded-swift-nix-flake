@@ -79,9 +79,17 @@ neutralizing the build timestamp."
   idf.py -p <PORT> flash monitor. GPIO8 = plain LED on C6-Bug; on DevKitC-1
   GPIO8 is the WS2812 RGB (gpio_set_level won't drive it — change Led(gpioPin:)
   to a free pin, or expect no visible blink).
-** Phase 4 — bit-reproducibility (stretch)
-- [ ] Build twice, diff .bin. Neutralize timestamp (app descriptor), add
-  -ffile-prefix-map, strip build-id. Show matching hash.
+** Phase 4 — bit-reproducibility (stretch)  DONE 2026-08-26
+- [X] Build twice, diff .bin. Two clean builds in the pinned devshell were
+  already byte-identical (836b1023...): devshell sets SOURCE_DATE_EPOCH=315532800
+  (1980), zeroing the esp_app_desc_t timestamp; no /nix/store or /home paths leak
+  into the image.
+- [X] Made repro ENV-INDEPENDENT via sdkconfig.defaults CONFIG_APP_REPRODUCIBLE_BUILD=y
+  (zeroes timestamp unconditionally + -ffile-prefix-map). Proof: two clean builds
+  under SOURCE_DATE_EPOCH=100000000 vs 2000000000 -> identical 30a039ba...
+- Remaining input to the hash: git-describe app version in esp_app_desc_t
+  (e.g. 6b40680 vs -dirty). Same commit + clean tree => same .bin. Expected;
+  VCS identity is part of source identity.
 
 * Talking points earned (for the onsite)
 - Non-allocating mode: no escaping closures, no async, no heap -> deterministic
@@ -98,3 +106,9 @@ neutralizing the build timestamp."
 - 2026-08-18 :: Project scoped. Hardware on hand: ESP32-C3. Next: Phase 2 flake.
 - 2026-08-26 :: Retarget ESP32-C6 (bought, on hand), C3 as backup. Next: verify
   C6 in swift-embedded-examples, then Phase 2 flake.
+- 2026-08-26 :: Phases 0,2,3,4 DONE. Hermetic flake devshell (Swift 6.3.3 FOD +
+  ESP-IDF v5.5.2 via nixpkgs-esp-dev + riscv-gcc 14.2.0). Embedded Swift blink
+  builds -> main.bin (esp32c6 image). Bit-for-bit reproducible, env-independent
+  (CONFIG_APP_REPRODUCIBLE_BUILD). ONLY REMAINING: flash to hardware + observe
+  blink (Arthur, needs board on serial: idf.py -p <PORT> flash monitor). Phase 1
+  (learn hosted Swift) optional/untracked.

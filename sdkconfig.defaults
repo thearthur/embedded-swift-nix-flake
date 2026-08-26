@@ -1,0 +1,9 @@
+# Reproducible-build defaults (Phase 4).
+#
+# Makes bit-for-bit reproducibility a property of the PROJECT, not of the
+# devshell's ambient SOURCE_DATE_EPOCH. CONFIG_APP_REPRODUCIBLE_BUILD:
+#   - zeroes the app-descriptor compile time/date (esp_app_desc_t)
+#   - applies -ffile-prefix-map so absolute build paths do not enter the image
+#   - disables __DATE__/__TIME__ dependence
+# Verified: two clean builds under different SOURCE_DATE_EPOCH -> identical .bin.
+CONFIG_APP_REPRODUCIBLE_BUILD=y
