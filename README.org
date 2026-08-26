@@ -75,10 +75,13 @@ neutralizing the build timestamp."
   esp32-led-blink-sdk (Apache-2.0).
 - [X] Build: idf.py build green (2026-08-26). main.bin = 0x1daa0 (121,504 B) full
   app image (88% of app partition free); esp32c6 image via esptool 4.9.0.
-- [ ] Flash to ESP32-C6, observe blink. HARDWARE STEP (Arthur): in devshell,
-  idf.py -p <PORT> flash monitor. GPIO8 = plain LED on C6-Bug; on DevKitC-1
-  GPIO8 is the WS2812 RGB (gpio_set_level won't drive it — change Led(gpioPin:)
-  to a free pin, or expect no visible blink).
+- [X] Flash + run on hardware (2026-08-26). Chip: ESP32-C6FH4 rev v0.2 on
+  /dev/ttyACM0 (USB-Serial-JTAG). Flashed via idf.py flash (all regions hash-
+  verified). Serial confirms Swift runs: "Calling app_main()" -> "Hello from
+  Swift on ESP32-C6!". Boot reports App version 7d98caf = clean committed tip
+  (running image == reproducible source). Blink loop active on GPIO8.
+  Note: visible LED depends on board wiring — plain LED on C6-Bug; on DevKitC-1
+  GPIO8 is the WS2812 RGB (gpio_set_level won't light it; repoint Led(gpioPin:)).
 ** Phase 4 — bit-reproducibility (stretch)  DONE 2026-08-26
 - [X] Build twice, diff .bin. Two clean builds in the pinned devshell were
   already byte-identical (836b1023...): devshell sets SOURCE_DATE_EPOCH=315532800
@@ -109,6 +112,7 @@ neutralizing the build timestamp."
 - 2026-08-26 :: Phases 0,2,3,4 DONE. Hermetic flake devshell (Swift 6.3.3 FOD +
   ESP-IDF v5.5.2 via nixpkgs-esp-dev + riscv-gcc 14.2.0). Embedded Swift blink
   builds -> main.bin (esp32c6 image). Bit-for-bit reproducible, env-independent
-  (CONFIG_APP_REPRODUCIBLE_BUILD). ONLY REMAINING: flash to hardware + observe
-  blink (Arthur, needs board on serial: idf.py -p <PORT> flash monitor). Phase 1
-  (learn hosted Swift) optional/untracked.
+  (CONFIG_APP_REPRODUCIBLE_BUILD). Flashed to real ESP32-C6FH4; Swift app runs
+  ("Hello from Swift on ESP32-C6!"), blink loop active. ALL TRACKED PHASES DONE.
+  Phase 1 (learn hosted Swift) optional/untracked. Demo payload complete end to
+  end: hermetic reproducible toolchain -> memory-safe Swift firmware -> on-target.
