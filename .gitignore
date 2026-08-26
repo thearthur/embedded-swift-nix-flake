@@ -1,0 +1,11 @@
+# Nix build outputs
+result
+result-*
+
+# direnv
+.direnv/
+
+# ESP-IDF / build artifacts (Phase 2+)
+build/
+sdkconfig.old
+managed_components/

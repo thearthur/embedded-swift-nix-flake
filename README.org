@@ -1,0 +1,86 @@
+#+TITLE: Embedded Swift Blinky — Reproducible Dev Environment on ESP32-C6
+#+AUTHOR: Arthur Ulfeldt
+#+STARTUP: overview
+
+* Why this exists
+Interview demo for Apple SEAR (Data Protection). The Secure Enclave Processor
+runs Embedded Swift; memory-safe firmware in the TCB is the whole point. Goal:
+show up having *built* with the team's first-choice language, not just read
+about it — and, more to the point, having made the toolchain **reproducible in
+Nix**, which is the genuinely hard part and squarely my wheelhouse
+(bit-level-verifiable IoT firmware).
+
+The pitch, one line: "I made the Embedded Swift environment hermetic in Nix —
+pinned the Swift snapshot, ESP-IDF, and RISC-V cross-GCC as fixed-output
+derivations — and verified the firmware image reproduces bit-for-bit after
+neutralizing the build timestamp."
+
+* Target
+- Board: ESP32-C6 (RISC-V; HP core rv32imac + LP core). On hand. Primary target.
+  Best-supported Embedded Swift ESP32: swift-embedded-examples esp32-led-blink-sdk,
+  led-strip-sdk, uart-echo all target C6; Swift.org + Espressif tutorials use C6.
+- Backup: ESP32-C3 (RISC-V, rv32imc). Same RISC-V ESP-IDF path, fewer canned
+  examples. Fall back only if C6 dies: idf.py set-target esp32c3.
+- Host: thesius (NixOS).
+
+* What "reproducible" means here (know which claim you're making)
+1. *Repeatable environment* — the devshell pins Swift snapshot + ESP-IDF +
+   cross-GCC; anyone gets identical tools. Pragmatic, honest, the baseline goal.
+2. *Bit-for-bit firmware* — same .bin hash every build. Harder: ESP-IDF injects
+   build timestamps into the app descriptor; also needs -ffile-prefix-map,
+   stripped build-ids, deterministic archive ordering, no __DATE__/__TIME__.
+   Stretch goal; ties directly to the bit-verifiable-firmware story.
+
+* Why it's hard (each = a Nix assumption something violates)
+1. Toolchain is pre-release, not in nixpkgs. Embedded Swift needs a nightly
+   Swift 6 snapshot (tarball from swift.org, dynamically linked to a specific
+   distro's glibc/ICU/libcurl). swift.org rotates old snapshots -> pin a hash,
+   guard against URL bit-rot.
+2. Prebuilt binaries assume FHS; NixOS isn't. Downloaded swiftc wants
+   /lib64/ld-linux..., /usr/lib. Fix: autoPatchelfHook / buildFHSEnv / nix-ld.
+3. Two toolchains must agree. Swift emits RISC-V objects
+   (-enable-experimental-feature Embedded); ESP-IDF's riscv32-esp-elf-gcc links.
+   Must agree on target triple, ABI, float mode.
+4. ESP-IDF is impure by design. install.sh downloads cross toolchains + a pinned
+   Python venv into mutable ~/.espressif at "install" time; idf.py wants
+   IDF_PATH/tools on PATH. Nix sandbox forbids network + mutable home at build
+   time -> convert every fetch (GCC tarball, pip wheels, git deps) to
+   fixed-output derivations with content hashes. This conversion is the labor.
+5. The integration point is the fragile bit. Swift static lib links into an
+   ESP-IDF component; ESP-IDF CMake links with ESP GCC + IDF libs. Reproducible
+   requires pinning (a) Swift snapshot, (b) ESP-IDF version, (c) RISC-V GCC,
+   (d) agreement on triple/ABI, (e) captured sdkconfig/Kconfig. Any drift breaks.
+
+* Plan
+** Phase 0 — baseline
+- [X] Confirm CI/build baseline: nix flake check on an empty devshell. (2026-08-26,
+  green: checks.baseline builds, EXIT=0. nixpkgs pinned 56c02bc, flake-utils 11707dc.)
+** Phase 1 — Swift the language (hosted, few hours)
+- [ ] Value types, optionals, guard/error handling, generics. Clojure
+  background makes this fast (value-oriented, immutable-leaning).
+** Phase 2 — reproducible env (the demo's real payload)
+- [ ] flake.nix devshell: pin Swift 6 embedded snapshot (FOD + autoPatchelf/nix-ld),
+  ESP-IDF (community esp-dev flake or hand-pinned FODs), riscv32-esp-elf-gcc.
+- [ ] Enter devshell, idf.py set-target esp32c6.
+** Phase 3 — blink
+- [ ] Embedded Swift GPIO/LED blink, memory-safe, linked into an IDF component.
+- [ ] Flash to ESP32-C6, observe blink. Note binary size (~10KB Swift object).
+** Phase 4 — bit-reproducibility (stretch)
+- [ ] Build twice, diff .bin. Neutralize timestamp (app descriptor), add
+  -ffile-prefix-map, strip build-id. Show matching hash.
+
+* Talking points earned (for the onsite)
+- Non-allocating mode: no escaping closures, no async, no heap -> deterministic
+  memory, which is what you want in a TCB.
+- Generics via monomorphization (like Rust/C++ templates): watch binary size on
+  a constrained target.
+- Memory safety closes overflow/UAF in the TCB; does NOT close logic bugs or
+  side channels — those still need the hardware defenses (glitch detection,
+  masking) discussed for the SEP.
+- Honest bridge: I write kernel C, so I know the bug class Embedded Swift kills;
+  I come from the problem it solves, not the syntax.
+
+* Status
+- 2026-08-18 :: Project scoped. Hardware on hand: ESP32-C3. Next: Phase 2 flake.
+- 2026-08-26 :: Retarget ESP32-C6 (bought, on hand), C3 as backup. Next: verify
+  C6 in swift-embedded-examples, then Phase 2 flake.
