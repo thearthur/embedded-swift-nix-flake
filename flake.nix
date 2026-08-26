@@ -15,13 +15,68 @@
       let
         pkgs = nixpkgs.legacyPackages.${system};
         espShells = nixpkgs-esp-dev.devShells.${system} or { };
+
+        # Phase 2 layer 2: official swift.org toolchain pinned as a fixed-output
+        # derivation. nixpkgs `swift` is 5.10.1 (no Embedded); Embedded Swift
+        # needs 6.1+. Prebuilt ubuntu tarball => autoPatchelfHook for NixOS/FHS.
+        # This is the repro payload: version + hash pinned, no network at build.
+        swiftVersion = "6.3.3";
+        swift-embedded = pkgs.stdenv.mkDerivation {
+          pname = "swift-embedded";
+          version = swiftVersion;
+
+          src = pkgs.fetchurl {
+            url = "https://download.swift.org/swift-${swiftVersion}-release/ubuntu2204/swift-${swiftVersion}-RELEASE/swift-${swiftVersion}-RELEASE-ubuntu22.04.tar.gz";
+            hash = "sha256-LDrXrXSrcknULxcu47QLyKcpiTAQtKM4S6JvPGHjUAg=";
+          };
+
+          nativeBuildInputs = [ pkgs.autoPatchelfHook ];
+          buildInputs = with pkgs; [
+            stdenv.cc.cc.lib # libstdc++
+            zlib
+            libxml2
+            ncurses # libtinfo for the repl/tools
+            libedit
+            sqlite
+            curl
+            python3 # libpython for lldb/sourcekit
+            libuuid
+          ];
+          # Long tail of optional deps (lldb plugins, sourcekit) may not resolve;
+          # swiftc/swift-frontend/clang are what we need. Don't fail on the rest.
+          autoPatchelfIgnoreMissingDeps = true;
+
+          dontConfigure = true;
+          dontBuild = true;
+
+          installPhase = ''
+            runHook preInstall
+            mkdir -p "$out"
+            cp -r usr/* "$out/"
+            runHook postInstall
+          '';
+
+          meta.description = "Embedded Swift ${swiftVersion} toolchain (swift.org, patched for NixOS)";
+        };
+
+        # Compose: ESP-IDF esp32c6 shell + swiftc on PATH.
+        espShell = espShells.esp32c6-idf or null;
+        devShell =
+          if espShell == null then
+            pkgs.mkShellNoCC {
+              shellHook = ''echo "nixpkgs-esp-dev has no esp32c6-idf shell for ${system}"'';
+            }
+          else
+            espShell.overrideAttrs (old: {
+              nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ swift-embedded ];
+              shellHook = (old.shellHook or "") + ''
+                echo "swiftc: $(command -v swiftc)"
+              '';
+            });
       in {
-        # Phase 2 step 1: ESP-IDF for esp32c6. Reuses nixpkgs-esp-dev's shell so
-        # its shellHook (IDF_PATH, IDF python env, export.sh) is intact. Swift
-        # embedded snapshot layers on top in step 2 via overrideAttrs.
-        devShells.default = espShells.esp32c6-idf or (pkgs.mkShellNoCC {
-          shellHook = ''echo "nixpkgs-esp-dev has no esp32c6-idf shell for ${system}"'';
-        });
+        packages.swift-embedded = swift-embedded;
+
+        devShells.default = devShell;
 
         # CI baseline: proves `nix flake check` is green on an empty environment.
         checks.baseline = pkgs.runCommand "baseline" { } ''

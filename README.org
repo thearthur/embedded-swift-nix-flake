@@ -59,11 +59,14 @@ neutralizing the build timestamp."
 - [ ] Value types, optionals, guard/error handling, generics. Clojure
   background makes this fast (value-oriented, immutable-leaning).
 ** Phase 2 — reproducible env (the demo's real payload)
-- [~] flake.nix devshell. Layer 1 DONE (2026-08-26): nixpkgs-esp-dev pinned
-  5287d6e provides ESP-IDF v5.5.2 + riscv32-esp-elf-gcc 14.2.0 (crosstool-NG
-  esp-14.2.0) for esp32c6. Verified in-shell: idf.py --version, gcc --version.
-  Deprecation note: chip-specific shell removed in ESP-IDF 6.0 -> migrate to
-  esp-idf-full then. TODO: Swift 6 embedded snapshot (FOD + autoPatchelf/nix-ld).
+- [X] flake.nix devshell (2026-08-26). Layer 1: nixpkgs-esp-dev pinned 5287d6e
+  -> ESP-IDF v5.5.2 + riscv32-esp-elf-gcc 14.2.0 (crosstool-NG esp-14.2.0) for
+  esp32c6. Layer 2: Swift 6.3.3 RELEASE pinned as FOD (ubuntu22.04 tarball,
+  sha256-LDrX...UAg=, autoPatchelfHook for NixOS; nixpkgs swift is 5.10.1, no
+  Embedded). Verified in composed devshell: swiftc 6.3.3 + idf.py v5.5.2 both on
+  PATH; embedded compile emits ELF32 RISC-V RVC soft-float (matches rv32imac C6).
+  Notes: chip-specific IDF shell removed in ESP-IDF 6.0 -> migrate to esp-idf-full;
+  benign host "libc not found" warning (cross-compile unaffected).
 - [ ] Enter devshell, idf.py set-target esp32c6. (needs project skeleton; Phase 3.)
 ** Phase 3 — blink
 - [ ] Embedded Swift GPIO/LED blink, memory-safe, linked into an IDF component.
