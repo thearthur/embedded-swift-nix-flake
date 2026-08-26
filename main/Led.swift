@@ -8,6 +8,11 @@
 // See https://swift.org/LICENSE.txt for license information
 //
 //===----------------------------------------------------------------------===//
+//
+// SPDX-License-Identifier: Apache-2.0
+// Modifications Copyright 2026 Arthur Ulfeldt.
+// Derived from the Swift project's swift-embedded-examples (esp32-led-blink-sdk).
+//
 
 struct FadeLed {
    let channel: ledc_channel_t

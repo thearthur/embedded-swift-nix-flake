@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Arthur Ulfeldt. Derived from swift-embedded-examples
+# (esp32-led-blink-sdk); (c) 2024 Apple Inc. and the Swift project authors.
 # ==============================================================================
 # ESP-IDF Component Configuration for Swift-Based Applications
 # ==============================================================================

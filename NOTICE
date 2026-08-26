@@ -1,0 +1,34 @@
+Embedded Swift Blinky
+Copyright 2026 Arthur Ulfeldt
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+--------------------------------------------------------------------------------
+Derived work
+--------------------------------------------------------------------------------
+Portions of this project are derived from the Swift open source project's
+swift-embedded-examples (the esp32-led-blink-sdk example):
+
+    https://github.com/swiftlang/swift-embedded-examples
+    Copyright (c) 2024 Apple Inc. and the Swift project authors.
+    Licensed under Apache License v2.0 with Runtime Library Exception.
+    See https://swift.org/LICENSE.txt for license information.
+
+Files derived from that example (modified by Arthur Ulfeldt):
+    main/Main.swift
+    main/Led.swift
+    main/BridgingHeader.h
+    main/CMakeLists.txt
+    CMakeLists.txt
+    main/idf_component.yml
+    wokwi.toml
+    diagram.json
+
+--------------------------------------------------------------------------------
+Build-time dependencies (referenced/pinned, NOT redistributed in this repo)
+--------------------------------------------------------------------------------
+    - Espressif "idf_swift" managed component — Apache-2.0
+      https://components.espressif.com/components/espressif/idf_swift
+    - ESP-IDF — Apache-2.0 (packaged via github:mirrexagon/nixpkgs-esp-dev)
+    - Swift toolchain from swift.org — Apache-2.0 with Runtime Library Exception
+      (pinned as a fixed-output derivation in flake.nix)

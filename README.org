@@ -1,6 +1,9 @@
 #+TITLE: Embedded Swift Blinky — Reproducible Dev Environment on ESP32-C6
 #+AUTHOR: Arthur Ulfeldt
 #+STARTUP: overview
+#+LICENSE: Apache-2.0
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Arthur Ulfeldt.
 
 * Why this exists
 Interview demo for Apple SEAR (Data Protection). The Secure Enclave Processor
@@ -118,3 +121,16 @@ neutralizing the build timestamp."
   ("Hello from Swift on ESP32-C6!"), blink loop active. ALL TRACKED PHASES DONE.
   Phase 1 (learn hosted Swift) optional/untracked. Demo payload complete end to
   end: hermetic reproducible toolchain -> memory-safe Swift firmware -> on-target.
+
+* License & provenance
+- License :: Apache-2.0. Full text in =LICENSE=; attributions in =NOTICE=.
+- Own work (Apache-2.0, Copyright 2026 Arthur Ulfeldt) :: flake.nix, sdkconfig*,
+  this README, the PWM/blink logic.
+- Derived from the Swift open source project's swift-embedded-examples,
+  esp32-led-blink-sdk (Apache-2.0 with Runtime Library Exception, (c) 2024 Apple
+  Inc. and the Swift project authors; https://swift.org/LICENSE.txt) ::
+  main/Main.swift, main/Led.swift, main/BridgingHeader.h, main/CMakeLists.txt,
+  CMakeLists.txt, main/idf_component.yml, wokwi.toml, diagram.json. Original
+  copyright headers retained; modifications noted per file.
+- Referenced, not redistributed :: Espressif idf_swift (Apache-2.0), ESP-IDF
+  (Apache-2.0, via nixpkgs-esp-dev), swift.org toolchain (Apache-2.0 w/ RLE).

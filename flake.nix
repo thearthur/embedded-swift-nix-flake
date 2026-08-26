@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Arthur Ulfeldt.
 {
   description = "Embedded Swift Blinky — reproducible ESP32-C6 dev environment";
 

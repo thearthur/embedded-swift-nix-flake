@@ -8,6 +8,11 @@
 // See https://swift.org/LICENSE.txt for license information
 //
 //===----------------------------------------------------------------------===//
+//
+// SPDX-License-Identifier: Apache-2.0
+// Modifications Copyright 2026 Arthur Ulfeldt.
+// Derived from the Swift project's swift-embedded-examples (esp32-led-blink-sdk).
+//
 
 // Blinks the onboard user LED. Board: Seeed XIAO ESP32-C6 -> user LED on GPIO15
 // (active-low: level 0 = lit). Toggling still blinks regardless of polarity.
